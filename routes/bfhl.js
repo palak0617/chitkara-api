@@ -8,6 +8,7 @@ const { getPrimes } = require("../utils/prime");
 const { calculateLCM } = require("../utils/lcm");
 const { calculateHCF } = require("../utils/hcf");
 const { askAI } = require("../utils/ai");
+const asyncHandler = require("../utils/asyncHandler");
 
 const EMAIL = "palak0593.be23@chitkara.edu.in";
 
@@ -28,11 +29,11 @@ router.get("/health", (req, res) => {
 
 
 // Main endpoint that handles all math and AI operations
-router.post("/bfhl", (req, res) => {
-  // Wrap entire handler in Promise to ensure we catch all errors
-  Promise.resolve().then(async () => {
+const handleBfhl = async (req, res, next) => {
+  console.log("[HANDLER] Called with body:", req.body);
+  try {
     const body = req.body;
-    console.log("Processing POST /bfhl with body:", body);
+    console.log("[HANDLER] Processing /bfhl, body:", body);
 
     // Make sure we got something in the request
     if (!body || Object.keys(body).length === 0) {
@@ -101,7 +102,7 @@ router.post("/bfhl", (req, res) => {
 
     // Get AI-powered answer using Gemini API
     else if (body.AI !== undefined) {
-      console.log("Handleing AI request...");
+      console.log("[ROUTE HANDLER] Processing AI request");
       if (typeof body.AI !== "string" || body.AI.trim() === "") {
         return res.status(400).json({
           is_success: false,
@@ -109,9 +110,9 @@ router.post("/bfhl", (req, res) => {
         });
       }
 
-      console.log("Calling askAI with query:", body.AI);
+      console.log("[ROUTE HANDLER] Calling askAI");
       data = await askAI(body.AI);
-      console.log("Got AI response:", data);
+      console.log("[ROUTE HANDLER] Got AI response:", data);
     }
 
     // If none of the expected operations matched, something went wrong
@@ -123,27 +124,20 @@ router.post("/bfhl", (req, res) => {
     }
 
     // Return the computed data back to the client
-    console.log("Sending success response");
+    console.log("[ROUTE HANDLER] Sending success");
     return res.status(200).json({
       is_success: true,
       official_email: EMAIL,
       data: data
     });
 
-  }).catch(error => {
-    // This catch will handle ALL errors including async ones
-    const errorMsg = error.message || String(error) || "Unknown error";
-    logError(`Error in /bfhl: ${errorMsg}`);
-    console.error("Route error caught:", error);
+  } catch (error) {
+    // Pass error to Express error handler
+    console.error("[ROUTE ERROR]:", error.message);
+    next(error);
+  }
+};
 
-    // Only send response if not already sent
-    if (!res.headersSent) {
-      res.status(500).json({
-        is_success: false,
-        message: errorMsg
-      });
-    }
-  });
-});
+router.post("/bfhl", asyncHandler(handleBfhl));
 
 module.exports = router;
